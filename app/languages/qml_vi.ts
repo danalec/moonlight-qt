@@ -1192,6 +1192,51 @@
         <source>Automatically detect blocked connections (Recommended)</source>
         <translation>Tự động phát hiện các kết nối bị chặn (Được khuyến nghị)</translation>
     </message>
+    <message>
+        <location filename="../gui/SettingsView.qml" line="1469"/>
+        <source>Clipboard sync</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml" line="1495"/>
+        <source>Off</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml" line="1499"/>
+        <source>Send to host</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml" line="1503"/>
+        <source>Receive from host</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml" line="1507"/>
+        <source>Send and receive</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml" line="1520"/>
+        <source>Keeps the clipboard of this computer and the clipboard of the host in sync, so that you can copy text on one side and paste it on the other.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml" line="1521"/>
+        <source>The clipboard is sent to the host when the stream window gains focus, and the host clipboard is fetched when it loses focus.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml" line="1522"/>
+        <source>You can also sync the clipboard manually using Ctrl+Alt+Shift+B to send it to the host and Ctrl+Alt+Shift+G to receive it from the host.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml" line="1523"/>
+        <source>NOTE: The host must allow clipboard access for this client, and only text is transferred.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>StreamSegue</name>
