@@ -2018,6 +2018,11 @@ void Session::exec()
     // Start rich presence to indicate we're in game
     RichPresenceManager presence(*m_Preferences, m_App.name);
 
+#if SDL_VERSION_ATLEAST(2, 0, 22)
+    // Watch the local clipboard so that changes can be sent to the host
+    SDL_EventState(SDL_CLIPBOARDUPDATE, SDL_ENABLE);
+#endif
+
     // Toggle the stats overlay if requested by the user
     m_OverlayManager.setOverlayState(Overlay::OverlayDebug, m_Preferences->showPerformanceOverlay);
 
@@ -2320,6 +2325,12 @@ void Session::exec()
             presence.runCallbacks();
             m_InputHandler->handleKeyEvent(&event.key);
             break;
+#if SDL_VERSION_ATLEAST(2, 0, 22)
+        case SDL_CLIPBOARDUPDATE:
+            // The local clipboard changed, so the host should get the new text
+            sendClipboardToHost();
+            break;
+#endif
         case SDL_MOUSEBUTTONDOWN:
         case SDL_MOUSEBUTTONUP:
             presence.runCallbacks();
