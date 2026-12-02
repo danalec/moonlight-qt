@@ -20,6 +20,7 @@ You can follow development on our [Discord server](https://moonlight-stream.org/
  - Gamepad support with force feedback and motion controls for up to 16 players
  - Support for both pointer capture (for games) and direct mouse control (for remote desktop)
  - Support for passing system-wide keyboard shortcuts like Alt+Tab to the host
+ - Clipboard synchronization with the host (text only, requires a Sunshine host with clipboard access)
  
 ## Downloads
 - [Windows, macOS, and Steam Link](https://github.com/moonlight-stream/moonlight-qt/releases)
@@ -105,6 +106,13 @@ for different architectures, which handle building deps and extra linking for yo
     * To create an embedded build for a single-purpose device, use `qmake6 "CONFIG+=embedded" moonlight-qt.pro` and build normally.
         * This build will lack windowed mode, Discord/Help links, and other features that don't make sense on an embedded device.
         * For platforms with poor GPU performance, add `"CONFIG+=gpuslow"` to prefer direct KMSDRM rendering over GL/Vulkan renderers. Direct KMSDRM rendering can use dedicated YUV/RGB conversion and scaling hardware rather than slower GPU shaders for these operations.
+
+## Documentation
+| Document | Covers |
+|---|---|
+| [docs/installing.md](docs/installing.md) | Prerequisites, dependency fetch, build order and what the Windows installer installs. |
+| [docs/clipboard-sync.md](docs/clipboard-sync.md) | Clipboard synchronization with the host: triggers, setting, host requirements, troubleshooting. |
+| [docs/publishing.md](docs/publishing.md) | The order of sending: which remote receives what, and the rules for the upstream pull request. |
 
 ## Contribute
 1. Fork us
