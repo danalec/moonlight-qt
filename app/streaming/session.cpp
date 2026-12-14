@@ -28,6 +28,7 @@
 #define SDL_CODE_GAMECONTROLLER_SET_MOTION_EVENT_STATE 103
 #define SDL_CODE_GAMECONTROLLER_SET_CONTROLLER_LED 104
 #define SDL_CODE_GAMECONTROLLER_SET_ADAPTIVE_TRIGGERS 105
+#define SDL_CODE_CLIPBOARD_SYNC 106
 
 #include <openssl/rand.h>
 
@@ -1297,6 +1298,11 @@ private:
         // Finish cleanup of the connection state
         LiStopConnection();
 
+        if (m_Session->m_ClipboardSync != nullptr) {
+            m_Session->m_ClipboardSync->stop();
+            m_Session->m_ClipboardSync->waitForShutdown();
+        }
+
         // Perform a best-effort app quit
         if (shouldQuit) {
             NvHTTP http(m_Session->m_Computer);
@@ -1778,17 +1784,17 @@ void Session::flushWindowEvents()
     SDL_PushEvent(&flushEvent);
 }
 
-void Session::sendClipboardToHost()
+void Session::sendClipboardToHost(bool force)
 {
     if (m_ClipboardSync != nullptr) {
-        m_ClipboardSync->pushToHost();
+        m_ClipboardSync->pushToHost(force);
     }
 }
 
-void Session::receiveClipboardFromHost()
+void Session::receiveClipboardFromHost(bool force)
 {
     if (m_ClipboardSync != nullptr) {
-        m_ClipboardSync->pullFromHost();
+        m_ClipboardSync->pullFromHost(force);
     }
 }
 
@@ -1819,7 +1825,7 @@ void Session::start()
 
     // Set up the clipboard synchronization with the host. The requests are
     // performed on a worker thread, so the stream is never stalled by them.
-    m_ClipboardSync = new ClipboardSync(m_Computer, m_Preferences, this);
+    m_ClipboardSync = new ClipboardSync(m_Computer, m_Preferences, SDL_CODE_CLIPBOARD_SYNC, this);
 
     // Kick off the async connection thread then return to the caller to pump the event loop
     auto thread = new AsyncConnectionStartThread(this);
@@ -1844,6 +1850,9 @@ void Session::exec()
 {
     // If the connection failed, clean up and abort the connection.
     if (!m_AsyncConnectionSuccess) {
+        if (m_ClipboardSync != nullptr) {
+            m_ClipboardSync->stop();
+        }
         delete m_InputHandler;
         m_InputHandler = nullptr;
         SDL_QuitSubSystem(SDL_INIT_VIDEO);
@@ -1932,6 +1941,9 @@ void Session::exec()
                          "SDL_CreateWindow() failed: %s",
                          SDL_GetError());
 
+            if (m_ClipboardSync != nullptr) {
+                m_ClipboardSync->stop();
+            }
             delete m_InputHandler;
             m_InputHandler = nullptr;
             SDL_QuitSubSystem(SDL_INIT_VIDEO);
@@ -2104,6 +2116,11 @@ void Session::exec()
             case SDL_CODE_GAMECONTROLLER_SET_ADAPTIVE_TRIGGERS:
                 m_InputHandler->setAdaptiveTriggers((uint16_t)(uintptr_t)event.user.data1,
                                                     (DualSenseOutputReport *)event.user.data2);
+                break;
+            case SDL_CODE_CLIPBOARD_SYNC:
+                if (m_ClipboardSync != nullptr) {
+                    m_ClipboardSync->processPendingResults();
+                }
                 break;
             default:
                 SDL_assert(false);
@@ -2391,6 +2408,13 @@ void Session::exec()
 DispatchDeferredCleanup:
     // Switch back to synchronous logging mode
     StreamUtils::exitAsyncLoggingMode();
+
+#if SDL_VERSION_ATLEAST(2, 0, 22)
+    SDL_EventState(SDL_CLIPBOARDUPDATE, SDL_DISABLE);
+#endif
+    if (m_ClipboardSync != nullptr) {
+        m_ClipboardSync->stop();
+    }
 
     // Uncapture the mouse and hide the window immediately,
     // so we can return to the Qt GUI ASAP.

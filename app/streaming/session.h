@@ -129,13 +129,17 @@ public:
 
     /**
      * @brief Send the local clipboard contents to the host.
+     *
+     * @param force Send even if the local text matches the last synced text.
      */
-    void sendClipboardToHost();
+    void sendClipboardToHost(bool force = false);
 
     /**
      * @brief Fetch the host clipboard contents into the local clipboard.
+     *
+     * @param force Apply the host text even if it matches the last synced text.
      */
-    void receiveClipboardFromHost();
+    void receiveClipboardFromHost(bool force = false);
 
 signals:
     void stageStarting(QString stage);

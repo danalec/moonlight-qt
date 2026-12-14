@@ -185,7 +185,7 @@ void SdlInputHandler::performSpecialKeyCombo(KeyCombo combo)
                     "Detected send clipboard combo");
 
         // Put the local clipboard on the host clipboard
-        Session::get()->sendClipboardToHost();
+        Session::get()->sendClipboardToHost(true);
         break;
 
     case KeyComboReceiveClipboard:
@@ -193,7 +193,7 @@ void SdlInputHandler::performSpecialKeyCombo(KeyCombo combo)
                     "Detected receive clipboard combo");
 
         // Put the host clipboard on the local clipboard
-        Session::get()->receiveClipboardFromHost();
+        Session::get()->receiveClipboardFromHost(true);
         break;
 
     default:
