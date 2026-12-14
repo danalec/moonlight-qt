@@ -443,7 +443,12 @@ NvHTTP::getClipboardText(QString &text)
         return false;
     }
     catch (const QtNetworkReplyException& e) {
-        qWarning() << "Failed to get the host clipboard:" << e.what();
+        if (e.getHttpStatusCode() != 0) {
+            qWarning() << "Failed to get the host clipboard:" << describeClipboardError(e.getHttpStatusCode());
+        }
+        else {
+            qWarning() << "Failed to get the host clipboard:" << e.what();
+        }
         return false;
     }
 
@@ -479,7 +484,12 @@ NvHTTP::setClipboardText(const QString &text)
         return false;
     }
     catch (const QtNetworkReplyException& e) {
-        qWarning() << "Failed to set the host clipboard:" << e.what();
+        if (e.getHttpStatusCode() != 0) {
+            qWarning() << "Failed to set the host clipboard:" << describeClipboardError(e.getHttpStatusCode());
+        }
+        else {
+            qWarning() << "Failed to set the host clipboard:" << e.what();
+        }
         return false;
     }
 
@@ -693,7 +703,8 @@ NvHTTP::openConnection(QUrl baseUrl,
             throw exception;
         }
         else {
-            QtNetworkReplyException exception(reply->error(), reply->errorString());
+            int httpStatusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            QtNetworkReplyException exception(reply->error(), reply->errorString(), httpStatusCode);
             delete reply;
             throw exception;
         }
