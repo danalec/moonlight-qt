@@ -10,16 +10,17 @@ is transferred; images and files are not supported by the host endpoint.
 | SDL clipboard update event | client → host | The local clipboard changed. |
 | Stream window gains focus | client → host | Fallback for text copied before the stream started. |
 | Stream window loses focus | host → client | The host clipboard is fetched so it is ready to paste locally. |
-| `Ctrl+Alt+Shift+B` | client → host | Manual send. |
-| `Ctrl+Alt+Shift+G` | host → client | Manual fetch. |
+| `Ctrl+Alt+Shift+B` | client → host | Manual send (forces resend even if unchanged). |
+| `Ctrl+Alt+Shift+G` | host → client | Manual fetch (forces local update even if unchanged). |
 
 The key combos are only registered when the matching direction is enabled, so
-they never swallow a combo that would do nothing. The existing
+they never swallow a combo that would do nothing. Empty or non-text local
+clipboards are replaced cleanly when fetching text from the host. The existing
 `Ctrl+Alt+Shift+V` (type the clipboard into the host) is unchanged.
 
-## Setting
+## Setting & CLI
 
-`Settings → Input → Clipboard sync`, stored as `clipboardsync`:
+`Settings → Input → Clipboard sync`, stored as `clipboardsync` (CLI: `--clipboard-sync <off|send|receive|both>`):
 
 | Value | Behaviour |
 |---|---|

@@ -21,6 +21,7 @@ You can follow development on our [Discord server](https://moonlight-stream.org/
  - Support for both pointer capture (for games) and direct mouse control (for remote desktop)
  - Support for passing system-wide keyboard shortcuts like Alt+Tab to the host
  - Clipboard synchronization with the host (text only, requires a Sunshine host with clipboard access)
+ - Mouse wheel scroll speed scaling to match Windows client scroll line settings (or a manual multiplier)
  
 ## Downloads
 - [Windows, macOS, and Steam Link](https://github.com/moonlight-stream/moonlight-qt/releases)
@@ -112,6 +113,7 @@ for different architectures, which handle building deps and extra linking for yo
 |---|---|
 | [docs/installing.md](docs/installing.md) | Prerequisites, dependency fetch, build order and what the Windows installer installs. |
 | [docs/clipboard-sync.md](docs/clipboard-sync.md) | Clipboard synchronization with the host: triggers, setting, host requirements, troubleshooting. |
+| [docs/mouse-scroll.md](docs/mouse-scroll.md) | Mouse wheel scroll scaling: Windows system-line matching, manual multipliers, precision, CLI option. |
 | [docs/publishing.md](docs/publishing.md) | The order of sending: which remote receives what, and the rules for the upstream pull request. |
 
 ## Contribute
