@@ -193,6 +193,10 @@ private:
 
     void performSpecialKeyCombo(KeyCombo combo);
 
+    void refreshSystemScrollScale();
+
+    void sendScaledScrollEvent(float preciseDelta, float scale, float& remainder, bool horizontal);
+
     static
     Uint32 longPressTimerCallback(Uint32 interval, void* param);
 
@@ -213,6 +217,11 @@ private:
     bool m_GamepadMouse;
     bool m_SwapMouseButtons;
     bool m_ReverseScrollDirection;
+    int m_MouseScrollSpeed;
+    float m_ScrollScaleX;
+    float m_ScrollScaleY;
+    float m_ScrollRemainderX;
+    float m_ScrollRemainderY;
     bool m_SwapFaceButtons;
 
     bool m_NeedsManualCaptureOnLeave;

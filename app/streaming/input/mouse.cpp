@@ -4,6 +4,21 @@
 #include "SDL_compat.h"
 #include "streaming/streamutils.h"
 
+#include <QtGlobal>
+
+#include <climits>
+#include <cmath>
+
+#ifdef Q_OS_WIN32
+#include <qt_windows.h>
+#ifndef SPI_GETWHEELSCROLLCHARS
+#define SPI_GETWHEELSCROLLCHARS 0x006C
+#endif
+#ifndef WHEEL_PAGESCROLL
+#define WHEEL_PAGESCROLL UINT_MAX
+#endif
+#endif
+
 void SdlInputHandler::notifyMouseLeave()
 {
     if (m_NeedsManualCaptureOnLeave) {
@@ -178,6 +193,66 @@ void SdlInputHandler::handleMouseMotionEvent(SDL_MouseMotionEvent* event)
     }
 }
 
+void SdlInputHandler::refreshSystemScrollScale()
+{
+    if (m_MouseScrollSpeed > 0) {
+        float scale = qBound(25, m_MouseScrollSpeed, 1000) / 100.0f;
+        m_ScrollScaleX = scale;
+        m_ScrollScaleY = scale;
+        return;
+    }
+
+#ifdef Q_OS_WIN32
+    auto queryScrollScale = [](UINT spiAction) -> float {
+        UINT value = 3;
+        if (SystemParametersInfoW(spiAction, 0, &value, 0) && value > 0 && value != WHEEL_PAGESCROLL) {
+            return static_cast<float>(value) / 3.0f;
+        }
+        return 1.0f;
+    };
+
+    m_ScrollScaleY = queryScrollScale(SPI_GETWHEELSCROLLLINES);
+    m_ScrollScaleX = queryScrollScale(SPI_GETWHEELSCROLLCHARS);
+#else
+    m_ScrollScaleX = 1.0f;
+    m_ScrollScaleY = 1.0f;
+#endif
+}
+
+void SdlInputHandler::sendScaledScrollEvent(float preciseDelta, float scale, float& remainder, bool horizontal)
+{
+    if (m_ReverseScrollDirection) {
+        preciseDelta = -preciseDelta;
+    }
+
+#ifdef Q_OS_DARWIN
+    // HACK: Clamp the scroll values on macOS to prevent OS scroll acceleration
+    // from generating wild scroll deltas when scrolling quickly.
+    preciseDelta = SDL_clamp(preciseDelta, -1.0f, 1.0f);
+#endif
+
+    float scaledDelta = preciseDelta * 120.0f * scale; // WHEEL_DELTA
+    if ((remainder > 0.0f && scaledDelta < 0.0f) || (remainder < 0.0f && scaledDelta > 0.0f)) {
+        remainder = 0.0f;
+    }
+
+    float totalDelta = scaledDelta + remainder;
+    long roundedDelta = std::lround(totalDelta);
+    remainder = totalDelta - static_cast<float>(roundedDelta);
+
+    while (roundedDelta != 0) {
+        long clamped = qBound(static_cast<long>(-SHRT_MAX), roundedDelta, static_cast<long>(SHRT_MAX));
+        short chunk = static_cast<short>(clamped);
+        if (horizontal) {
+            LiSendHighResHScrollEvent(chunk);
+        }
+        else {
+            LiSendHighResScrollEvent(chunk);
+        }
+        roundedDelta -= chunk;
+    }
+}
+
 void SdlInputHandler::handleMouseWheelEvent(SDL_MouseWheelEvent* event)
 {
     if (!isCaptureActive()) {
@@ -200,61 +275,19 @@ void SdlInputHandler::handleMouseWheelEvent(SDL_MouseWheelEvent* event)
 
 #if SDL_VERSION_ATLEAST(2, 0, 18)
     if (event->preciseY != 0.0f) {
-        // Invert the scroll direction if needed
-        if (m_ReverseScrollDirection) {
-            event->preciseY = -event->preciseY;
-        }
-
-#ifdef Q_OS_DARWIN
-        // HACK: Clamp the scroll values on macOS to prevent OS scroll acceleration
-        // from generating wild scroll deltas when scrolling quickly.
-        event->preciseY = SDL_clamp(event->preciseY, -1.0f, 1.0f);
-#endif
-
-        LiSendHighResScrollEvent((short)(event->preciseY * 120)); // WHEEL_DELTA
+        sendScaledScrollEvent(event->preciseY, m_ScrollScaleY, m_ScrollRemainderY, false);
     }
 
     if (event->preciseX != 0.0f) {
-        // Invert the scroll direction if needed
-        if (m_ReverseScrollDirection) {
-            event->preciseX = -event->preciseX;
-        }
-
-#ifdef Q_OS_DARWIN
-        // HACK: Clamp the scroll values on macOS to prevent OS scroll acceleration
-        // from generating wild scroll deltas when scrolling quickly.
-        event->preciseX = SDL_clamp(event->preciseX, -1.0f, 1.0f);
-#endif
-
-        LiSendHighResHScrollEvent((short)(event->preciseX * 120)); // WHEEL_DELTA
+        sendScaledScrollEvent(event->preciseX, m_ScrollScaleX, m_ScrollRemainderX, true);
     }
 #else
     if (event->y != 0) {
-        // Invert the scroll direction if needed
-        if (m_ReverseScrollDirection) {
-            event->y = -event->y;
-        }
-
-#ifdef Q_OS_DARWIN
-        // See comment above
-        event->y = SDL_clamp(event->y, -1, 1);
-#endif
-
-        LiSendScrollEvent((signed char)event->y);
+        sendScaledScrollEvent(static_cast<float>(event->y), m_ScrollScaleY, m_ScrollRemainderY, false);
     }
 
     if (event->x != 0) {
-        // Invert the scroll direction if needed
-        if (m_ReverseScrollDirection) {
-            event->x = -event->x;
-        }
-
-#ifdef Q_OS_DARWIN
-        // See comment above
-        event->x = SDL_clamp(event->x, -1, 1);
-#endif
-
-        LiSendHScrollEvent((signed char)event->x);
+        sendScaledScrollEvent(static_cast<float>(event->x), m_ScrollScaleX, m_ScrollRemainderX, true);
     }
 #endif
 }

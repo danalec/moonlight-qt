@@ -12,6 +12,11 @@ SdlInputHandler::SdlInputHandler(StreamingPreferences& prefs, int streamWidth, i
       m_GamepadMouse(prefs.gamepadMouse),
       m_SwapMouseButtons(prefs.swapMouseButtons),
       m_ReverseScrollDirection(prefs.reverseScrollDirection),
+      m_MouseScrollSpeed(prefs.mouseScrollSpeed),
+      m_ScrollScaleX(1.0f),
+      m_ScrollScaleY(1.0f),
+      m_ScrollRemainderX(0.0f),
+      m_ScrollRemainderY(0.0f),
       m_SwapFaceButtons(prefs.swapFaceButtons),
       m_MouseWasInVideoRegion(false),
       m_PendingMouseButtonsAllUpOnVideoRegionLeave(false),
@@ -222,6 +227,11 @@ SdlInputHandler::SdlInputHandler(StreamingPreferences& prefs, int streamWidth, i
     // during stream startup as we detect currently attached gamepads one at a time.
     m_GamepadMask = getAttachedGamepadMask();
 
+    refreshSystemScrollScale();
+    SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
+                "Mouse scroll scale: Y=%.2fx X=%.2fx (pref=%d)",
+                m_ScrollScaleY, m_ScrollScaleX, m_MouseScrollSpeed);
+
     SDL_zero(m_GamepadState);
     SDL_zero(m_LastTouchDownEvent);
     SDL_zero(m_LastTouchUpEvent);
@@ -295,10 +305,14 @@ void SdlInputHandler::notifyFocusLost()
     // Raise all keys that are currently pressed. If we don't do this, certain keys
     // used in shortcuts that cause focus loss (such as Alt+Tab) may get stuck down.
     raiseAllKeys();
+
+    m_ScrollRemainderX = 0.0f;
+    m_ScrollRemainderY = 0.0f;
 }
 
 void SdlInputHandler::notifyFocusGained()
 {
+    refreshSystemScrollScale();
 }
 
 bool SdlInputHandler::isCaptureActive()
@@ -407,6 +421,9 @@ void SdlInputHandler::setCaptureActive(bool active)
         else {
             SDL_SetRelativeMouseMode(SDL_FALSE);
         }
+
+        m_ScrollRemainderX = 0.0f;
+        m_ScrollRemainderY = 0.0f;
     }
 
     // Update mouse pointer region constraints

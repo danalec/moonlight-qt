@@ -1465,6 +1465,93 @@ Flickable {
 
                 Label {
                     width: parent.width
+                    id: mouseScrollSpeedTitle
+                    text: qsTr("Mouse scroll speed")
+                    font.pointSize: 12
+                    wrapMode: Text.Wrap
+                }
+
+                AutoResizingComboBox {
+                    // ignore setting the index at first, and actually set it when the component is loaded
+                    Component.onCompleted: {
+                        var saved_scrollspeed = StreamingPreferences.mouseScrollSpeed
+                        currentIndex = 0
+                        for (var i = 0; i < mouseScrollSpeedListModel.count; i++) {
+                            var el_scrollspeed = mouseScrollSpeedListModel.get(i).val;
+                            if (saved_scrollspeed === el_scrollspeed) {
+                                currentIndex = i
+                                break
+                            }
+                        }
+
+                        activated(currentIndex)
+                    }
+
+                    id: mouseScrollSpeedComboBox
+                    textRole: "text"
+                    model: ListModel {
+                        id: mouseScrollSpeedListModel
+                        ListElement {
+                            text: qsTr("Match system setting (Auto)")
+                            val: 0
+                        }
+                        ListElement {
+                            text: qsTr("25% (0.25x)")
+                            val: 25
+                        }
+                        ListElement {
+                            text: qsTr("50% (0.5x)")
+                            val: 50
+                        }
+                        ListElement {
+                            text: qsTr("100% (Host default)")
+                            val: 100
+                        }
+                        ListElement {
+                            text: qsTr("150% (1.5x)")
+                            val: 150
+                        }
+                        ListElement {
+                            text: qsTr("200% (2x)")
+                            val: 200
+                        }
+                        ListElement {
+                            text: qsTr("300% (3x)")
+                            val: 300
+                        }
+                        ListElement {
+                            text: qsTr("400% (4x)")
+                            val: 400
+                        }
+                        ListElement {
+                            text: qsTr("600% (6x)")
+                            val: 600
+                        }
+                        ListElement {
+                            text: qsTr("800% (8x)")
+                            val: 800
+                        }
+                        ListElement {
+                            text: qsTr("1000% (10x)")
+                            val: 1000
+                        }
+                    }
+
+                    // ::onActivated must be used, as it only listens for when the index is changed by a human
+                    onActivated: {
+                        StreamingPreferences.mouseScrollSpeed = mouseScrollSpeedListModel.get(currentIndex).val
+                    }
+
+                    ToolTip.delay: 1000
+                    ToolTip.timeout: 10000
+                    ToolTip.visible: hovered
+                    ToolTip.text: qsTr("Scales mouse wheel scroll events sent to the host.") + "\n\n" +
+                                  qsTr("'Match system setting (Auto)' uses the local Windows wheel lines setting (divided by the Windows default of 3 lines per notch) so scrolling matches your local PC when the host uses the default.") + "\n\n" +
+                                  qsTr("Choose '100% (Host default)' to pass raw wheel events unchanged.")
+                }
+
+                Label {
+                    width: parent.width
                     id: clipboardSyncTitle
                     text: qsTr("Clipboard sync")
                     font.pointSize: 12
