@@ -1475,16 +1475,27 @@ Flickable {
                     // ignore setting the index at first, and actually set it when the component is loaded
                     Component.onCompleted: {
                         var saved_scrollspeed = StreamingPreferences.mouseScrollSpeed
+                        var found = false
                         currentIndex = 0
                         for (var i = 0; i < mouseScrollSpeedListModel.count; i++) {
                             var el_scrollspeed = mouseScrollSpeedListModel.get(i).val;
                             if (saved_scrollspeed === el_scrollspeed) {
                                 currentIndex = i
+                                found = true
                                 break
                             }
                         }
 
-                        activated(currentIndex)
+                        if (!found && saved_scrollspeed > 0) {
+                            mouseScrollSpeedListModel.append({
+                                "text": qsTr("%1% (%2x)").arg(saved_scrollspeed).arg((saved_scrollspeed / 100.0).toFixed(2)),
+                                "val": saved_scrollspeed
+                            })
+                            currentIndex = mouseScrollSpeedListModel.count - 1
+                        }
+
+                        recalculateWidth()
+                        languageChanged.connect(recalculateWidth)
                     }
 
                     id: mouseScrollSpeedComboBox
@@ -1571,7 +1582,8 @@ Flickable {
                             }
                         }
 
-                        activated(currentIndex)
+                        recalculateWidth()
+                        languageChanged.connect(recalculateWidth)
                     }
 
                     id: clipboardSyncComboBox

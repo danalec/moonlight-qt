@@ -195,6 +195,9 @@ void SdlInputHandler::handleMouseMotionEvent(SDL_MouseMotionEvent* event)
 
 void SdlInputHandler::refreshSystemScrollScale()
 {
+    float prevX = m_ScrollScaleX;
+    float prevY = m_ScrollScaleY;
+
     if (m_MouseScrollSpeed > 0) {
         float scale = qBound(25, m_MouseScrollSpeed, 1000) / 100.0f;
         m_ScrollScaleX = scale;
@@ -205,8 +208,15 @@ void SdlInputHandler::refreshSystemScrollScale()
 #ifdef Q_OS_WIN32
     auto queryScrollScale = [](UINT spiAction) -> float {
         UINT value = 3;
-        if (SystemParametersInfoW(spiAction, 0, &value, 0) && value > 0 && value != WHEEL_PAGESCROLL) {
-            return static_cast<float>(value) / 3.0f;
+        if (SystemParametersInfoW(spiAction, 0, &value, 0)) {
+            if (value == WHEEL_PAGESCROLL) {
+                SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
+                            "Windows wheel page-scroll mode active; falling back to 1.00x scroll scale");
+                return 1.0f;
+            }
+            if (value > 0) {
+                return static_cast<float>(value) / 3.0f;
+            }
         }
         return 1.0f;
     };
@@ -217,6 +227,12 @@ void SdlInputHandler::refreshSystemScrollScale()
     m_ScrollScaleX = 1.0f;
     m_ScrollScaleY = 1.0f;
 #endif
+
+    if (m_ScrollScaleX != prevX || m_ScrollScaleY != prevY) {
+        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
+                    "Updated mouse scroll scale: Y=%.2fx X=%.2fx",
+                    m_ScrollScaleY, m_ScrollScaleX);
+    }
 }
 
 void SdlInputHandler::sendScaledScrollEvent(float preciseDelta, float scale, float& remainder, bool horizontal)

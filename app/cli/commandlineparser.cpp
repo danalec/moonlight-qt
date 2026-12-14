@@ -325,6 +325,12 @@ StreamCommandLineParser::StreamCommandLineParser()
         {"fullscreen", StreamingPreferences::CSK_FULLSCREEN},
         {"always",     StreamingPreferences::CSK_ALWAYS},
     };
+    m_ClipboardSyncModeMap = {
+        {"off",     StreamingPreferences::CSM_OFF},
+        {"send",    StreamingPreferences::CSM_SEND},
+        {"receive", StreamingPreferences::CSM_RECEIVE},
+        {"both",    StreamingPreferences::CSM_BOTH},
+    };
 }
 
 StreamCommandLineParser::~StreamCommandLineParser()
@@ -373,6 +379,8 @@ void StreamCommandLineParser::parse(const QStringList &args, StreamingPreference
     parser.addToggleOption("hdr", "HDR streaming");
     parser.addToggleOption("yuv444", "YUV 4:4:4 sampling, if supported");
     parser.addChoiceOption("capture-system-keys", "capture system key combos", m_CaptureSysKeysModeMap.keys());
+    parser.addChoiceOption("clipboard-sync", "sync clipboard with host", m_ClipboardSyncModeMap.keys());
+    parser.addValueOption("mouse-scroll-speed", "mouse wheel scroll speed ('auto' or percentage 25-1000)");
     parser.addChoiceOption("video-codec", "video codec", m_VideoCodecMap.keys());
     parser.addChoiceOption("video-decoder", "video decoder", m_VideoDecoderMap.keys());
 
@@ -498,6 +506,27 @@ void StreamCommandLineParser::parse(const QStringList &args, StreamingPreference
     // Resolve --capture-system-keys option
     if (parser.isSet("capture-system-keys")) {
         preferences->captureSysKeysMode = mapValue(m_CaptureSysKeysModeMap, parser.getChoiceOptionValue("capture-system-keys"));
+    }
+
+    // Resolve --clipboard-sync option
+    if (parser.isSet("clipboard-sync")) {
+        preferences->clipboardSyncMode = mapValue(m_ClipboardSyncModeMap, parser.getChoiceOptionValue("clipboard-sync"));
+    }
+
+    // Resolve --mouse-scroll-speed option
+    if (parser.isSet("mouse-scroll-speed")) {
+        QString val = parser.value("mouse-scroll-speed").trimmed();
+        if (QString::compare(val, "auto", Qt::CaseInsensitive) == 0) {
+            preferences->mouseScrollSpeed = 0;
+        }
+        else {
+            bool ok;
+            int speed = val.toInt(&ok);
+            if (!ok || !inRange(speed, 25, 1000)) {
+                parser.showError(QString("Invalid mouse-scroll-speed value: %1 (expected 'auto' or 25-1000)").arg(val));
+            }
+            preferences->mouseScrollSpeed = speed;
+        }
     }
 
     // Resolve --video-codec option
