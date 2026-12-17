@@ -625,6 +625,9 @@ NvHTTP::openConnection(QUrl baseUrl,
     QNetworkReply* reply;
     if (usePost) {
         request.setHeader(QNetworkRequest::ContentTypeHeader, "text/plain; charset=utf-8");
+        request.setHeader(QNetworkRequest::ContentLengthHeader, postData.size());
+        request.setRawHeader("Expect", QByteArray());
+        request.setRawHeader("Connection", "close");
         reply = m_Nam->post(request, postData);
     }
     else {
