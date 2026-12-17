@@ -155,6 +155,8 @@ public:
 
     void updatePointerRegionLock();
 
+    void updateMouseModeForWindowState();
+
     static
     QString getUnmappedGamepads();
 
@@ -188,6 +190,10 @@ private:
     void emulateAbsoluteFingerEvent(SDL_TouchFingerEvent* event);
 
     void disableTouchFeedback();
+
+    bool isExclusiveFullscreen() const;
+
+    bool shouldUnlockMouseForWindowMode() const;
 
     void handleRelativeFingerEvent(SDL_TouchFingerEvent* event);
 
@@ -254,6 +260,9 @@ private:
     int m_StreamWidth;
     int m_StreamHeight;
     bool m_AbsoluteMouseMode;
+    bool m_PreferredAbsoluteMouseMode;
+    bool m_UnlockMouseInWindowed;
+    bool m_MouseModeToggledByUser;
     bool m_AbsoluteTouchMode;
     bool m_DisabledTouchFeedback;
 

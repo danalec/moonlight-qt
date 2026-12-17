@@ -1347,6 +1347,24 @@ Flickable {
                                   qsTr("NOTE: Due to a bug in GeForce Experience, this option may not work properly if your host PC has multiple monitors.")
                 }
 
+                CheckBox {
+                    id: unlockMouseInWindowedCheck
+                    hoverEnabled: true
+                    width: parent.width
+                    text: qsTr("Don't lock mouse cursor in windowed and borderless modes")
+                    font.pointSize: 12
+                    checked: StreamingPreferences.unlockMouseInWindowed
+                    onCheckedChanged: {
+                        StreamingPreferences.unlockMouseInWindowed = checked
+                    }
+
+                    ToolTip.delay: 1000
+                    ToolTip.timeout: 10000
+                    ToolTip.visible: hovered
+                    ToolTip.text: qsTr("Allows the mouse cursor to move freely outside the Moonlight window when streaming in Windowed or Borderless windowed mode, without needing Ctrl+Alt+Shift+Z to release it.") + " " +
+                                  qsTr("Exclusive fullscreen continues to capture the mouse normally, and you can still toggle relative/absolute mouse mode while streaming with Ctrl+Alt+Shift+M.")
+                }
+
                 Row {
                     spacing: 5
                     width: parent.width

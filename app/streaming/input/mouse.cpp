@@ -21,22 +21,33 @@
 
 void SdlInputHandler::notifyMouseLeave()
 {
-    if (m_NeedsManualCaptureOnLeave) {
-        // SDL on Windows doesn't send the mouse button up until the mouse re-enters the window
-        // after leaving it. This breaks some of the Aero snap gestures, so we'll capture it to
-        // allow us to receive the mouse button up events later.
-        //
-        // On macOS and X11, capturing the mouse allows us to receive mouse motion outside the
-        // window (button up already worked without capture).
-        if (m_AbsoluteMouseMode && isCaptureActive()) {
-            // NB: Not using SDL_GetGlobalMouseState() because we want our state not the system's
-            Uint32 mouseState = SDL_GetMouseState(nullptr, nullptr);
-            for (Uint32 button = SDL_BUTTON_LEFT; button <= SDL_BUTTON_X2; button++) {
-                if (mouseState & SDL_BUTTON(button)) {
-                    SDL_CaptureMouse(SDL_TRUE);
-                    break;
-                }
+    if (m_AbsoluteMouseMode && isCaptureActive()) {
+        // NB: Not using SDL_GetGlobalMouseState() because we want our state not the system's
+        Uint32 mouseState = SDL_GetMouseState(nullptr, nullptr);
+        bool buttonDown = false;
+        for (Uint32 button = SDL_BUTTON_LEFT; button <= SDL_BUTTON_X2; button++) {
+            if (mouseState & SDL_BUTTON(button)) {
+                buttonDown = true;
+                break;
             }
+        }
+
+        if (buttonDown) {
+            if (m_NeedsManualCaptureOnLeave) {
+                // SDL on Windows doesn't send the mouse button up until the mouse re-enters the window
+                // after leaving it. This breaks some of the Aero snap gestures, so we'll capture it to
+                // allow us to receive the mouse button up events later.
+                //
+                // On macOS and X11, capturing the mouse allows us to receive mouse motion outside the
+                // window (button up already worked without capture).
+                SDL_CaptureMouse(SDL_TRUE);
+            }
+        }
+        else if (m_MouseWasInVideoRegion) {
+            // Ensure the cursor is visible immediately when leaving a borderless/windowed
+            // stream onto another monitor or taskbar without holding a button.
+            SDL_ShowCursor(SDL_ENABLE);
+            m_MouseWasInVideoRegion = false;
         }
     }
 }
@@ -342,10 +353,11 @@ void SdlInputHandler::updatePointerRegionLock()
     // toggled it themselves using the keyboard shortcut. If that's the case, they
     // have full control over it and we don't touch it anymore.
     if (!m_PointerRegionLockToggledByUser) {
-        // Lock the pointer in true full-screen mode or in any fullscreen mode when only a single monitor is present
+        // Lock the pointer in true full-screen mode or in any fullscreen mode when only a single monitor is present,
+        // unless the user chose to keep the cursor unlocked in windowed/borderless modes.
         Uint32 fullscreenFlags = SDL_GetWindowFlags(m_Window) & SDL_WINDOW_FULLSCREEN_DESKTOP;
         m_PointerRegionLockActive = (fullscreenFlags == SDL_WINDOW_FULLSCREEN) ||
-                                    (fullscreenFlags != 0 && SDL_GetNumVideoDisplays() == 1);
+                                    (fullscreenFlags != 0 && !m_UnlockMouseInWindowed && SDL_GetNumVideoDisplays() == 1);
     }
 
     // If region lock is enabled, grab the cursor so it can't accidentally leave our window.

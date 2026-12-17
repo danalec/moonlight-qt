@@ -30,6 +30,9 @@ SdlInputHandler::SdlInputHandler(StreamingPreferences& prefs, int streamWidth, i
       m_StreamWidth(streamWidth),
       m_StreamHeight(streamHeight),
       m_AbsoluteMouseMode(prefs.absoluteMouseMode),
+      m_PreferredAbsoluteMouseMode(prefs.absoluteMouseMode),
+      m_UnlockMouseInWindowed(prefs.unlockMouseInWindowed),
+      m_MouseModeToggledByUser(false),
       m_AbsoluteTouchMode(prefs.absoluteTouchMode),
       m_DisabledTouchFeedback(false),
       m_LeftButtonReleaseTimer(0),
@@ -315,6 +318,41 @@ void SdlInputHandler::notifyFocusGained()
     refreshSystemScrollScale();
 }
 
+bool SdlInputHandler::isExclusiveFullscreen() const
+{
+    if (m_Window == nullptr) {
+        return false;
+    }
+
+    return (SDL_GetWindowFlags(m_Window) & SDL_WINDOW_FULLSCREEN_DESKTOP) == SDL_WINDOW_FULLSCREEN;
+}
+
+bool SdlInputHandler::shouldUnlockMouseForWindowMode() const
+{
+    return m_UnlockMouseInWindowed && !isExclusiveFullscreen();
+}
+
+void SdlInputHandler::updateMouseModeForWindowState()
+{
+    if (!m_UnlockMouseInWindowed || m_MouseModeToggledByUser) {
+        return;
+    }
+
+    bool desiredAbsoluteMode = m_PreferredAbsoluteMouseMode || shouldUnlockMouseForWindowMode();
+    if (desiredAbsoluteMode != m_AbsoluteMouseMode) {
+        bool wasCaptured = isCaptureActive();
+        if (wasCaptured) {
+            setCaptureActive(false);
+        }
+
+        m_AbsoluteMouseMode = desiredAbsoluteMode;
+
+        if (wasCaptured) {
+            setCaptureActive(true);
+        }
+    }
+}
+
 bool SdlInputHandler::isCaptureActive()
 {
     if (SDL_GetRelativeMouseMode()) {
@@ -409,6 +447,10 @@ void SdlInputHandler::setCaptureActive(bool active)
                 motionEvent.x = mouseX;
                 motionEvent.y = mouseY;
                 handleMouseMotionEvent(&motionEvent);
+            }
+            else {
+                SDL_ShowCursor(SDL_ENABLE);
+                m_MouseWasInVideoRegion = false;
             }
         }
     }

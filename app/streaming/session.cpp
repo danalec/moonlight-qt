@@ -1587,7 +1587,8 @@ void Session::toggleFullscreen()
     }
 #endif
 
-    // Input handler might need to start/stop keyboard grab after changing modes
+    // Input handler might need to switch mouse capture mode or update keyboard/pointer grab after changing modes
+    m_InputHandler->updateMouseModeForWindowState();
     m_InputHandler->updateKeyboardGrabState();
 
     // Input handler might need stop/stop mouse grab after changing modes
@@ -1984,14 +1985,16 @@ void Session::exec()
         SDL_SetWindowFullscreen(m_Window, m_FullScreenFlag);
     }
 
+    m_InputHandler->updateMouseModeForWindowState();
+
     bool needsFirstEnterCapture = false;
     bool needsPostDecoderCreationCapture = false;
 
     // Avoid capturing the mouse initially for windowed relative mode.
-    // We still capture in windowed absolute mode because it doesn't
-    // constrain the motion of the cursor. This allows the user to
-    // easily reposition or resize the window.
-    if (m_IsFullScreen || m_Preferences->absoluteMouseMode) {
+    // We still capture in windowed absolute mode (or when keeping the mouse
+    // unlocked in windowed/borderless modes) because it doesn't constrain the
+    // cursor. This allows the user to easily reposition or resize the window.
+    if (m_IsFullScreen || m_Preferences->absoluteMouseMode || m_Preferences->unlockMouseInWindowed) {
         // HACK: For Wayland, we wait until we get the first SDL_WINDOWEVENT_ENTER
         // event where it seems to work consistently on GNOME. For other platforms,
         // especially where SDL may call SDL_RecreateWindow(), we must only capture
@@ -2331,7 +2334,8 @@ void Session::exec()
             // of recreating our decoder at the time the HDR transition happens.
             m_VideoDecoder->setHdrMode(LiGetCurrentHostDisplayHdrMode());
 
-            // After a window resize, we need to reset the pointer lock region
+            // After a window resize, update mouse capture mode and pointer region lock
+            m_InputHandler->updateMouseModeForWindowState();
             m_InputHandler->updatePointerRegionLock();
 
             SDL_UnlockMutex(m_DecoderLock);
