@@ -55,10 +55,9 @@ ClipboardSync::ClipboardSync(NvComputer *computer,
     m_WorkerThread(new QThread(this)),
     m_Worker(new ClipboardWorker(this)),
     m_Stopped(false),
-    m_PushInFlight(false),
-    m_PushPending(false),
-    m_PendingPushForce(false),
-    m_PullInFlight(false),
+    m_RequestInFlight(false),
+    m_PendingRequest(PendingRequest::None),
+    m_PendingForce(false),
     m_ActivePullForce(false)
 {
     // The host details are passed to the worker with a queued call
@@ -138,12 +137,20 @@ ClipboardSync::processPendingResults()
             handlePushFailed();
             break;
         case ClipboardResult::PullSucceeded:
-            m_PullInFlight = false;
+            m_RequestInFlight = false;
             applyHostClipboard(result.text);
+            dispatchPendingRequest();
             break;
         case ClipboardResult::PullFailed:
-            m_PullInFlight = false;
+            m_RequestInFlight = false;
             m_ActivePullForce = false;
+            if (m_PendingRequest == PendingRequest::Pull && !m_PendingForce) {
+                m_PendingRequest = PendingRequest::None;
+                m_PendingForce = false;
+            }
+            else {
+                dispatchPendingRequest();
+            }
             break;
         }
     }
@@ -191,6 +198,14 @@ ClipboardSync::currentHostInfo() const
     return info;
 }
 
+QString
+ClipboardSync::normalizeLineEndings(QString text)
+{
+    text.replace("\r\n", "\n");
+    text.replace('\r', '\n');
+    return text;
+}
+
 void
 ClipboardSync::pushToHost(bool force)
 {
@@ -198,13 +213,24 @@ ClipboardSync::pushToHost(bool force)
         return;
     }
 
-    if (m_PushInFlight) {
+    if (m_RequestInFlight) {
         // Coalesce newer clipboard changes while a request is already in flight
-        m_PushPending = true;
-        m_PendingPushForce = m_PendingPushForce || force;
+        if (m_PendingRequest == PendingRequest::Push) {
+            m_PendingForce = m_PendingForce || force;
+        }
+        else {
+            m_PendingRequest = PendingRequest::Push;
+            m_PendingForce = force;
+        }
         return;
     }
 
+    startPushToHost(force);
+}
+
+void
+ClipboardSync::startPushToHost(bool force)
+{
     if (!SDL_HasClipboardText()) {
         return;
     }
@@ -221,19 +247,21 @@ ClipboardSync::pushToHost(bool force)
         return;
     }
 
+    QString normalizedText = normalizeLineEndings(localText);
+
     // Skip if the host already has this exact text unless forced manually
-    if (!force && localText == m_LastSyncedText) {
+    if (!force && normalizedText == m_LastSyncedText) {
         return;
     }
 
     SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
                 "Sending local clipboard to the host (%d characters)",
-                static_cast<int>(localText.length()));
+                static_cast<int>(normalizedText.length()));
 
-    m_PushInFlight = true;
+    m_RequestInFlight = true;
 
     QMetaObject::invokeMethod(m_Worker, "pushToHost", Qt::QueuedConnection,
-                              Q_ARG(QString, localText),
+                              Q_ARG(QString, normalizedText),
                               Q_ARG(ClipboardHostInfo, currentHostInfo()));
 }
 
@@ -244,20 +272,50 @@ ClipboardSync::pullFromHost(bool force)
         return;
     }
 
-    if (m_PullInFlight) {
-        if (force) {
-            m_ActivePullForce = true;
+    if (m_RequestInFlight) {
+        if (m_PendingRequest == PendingRequest::Pull) {
+            m_PendingForce = m_PendingForce || force;
+        }
+        else {
+            m_PendingRequest = PendingRequest::Pull;
+            m_PendingForce = force;
         }
         return;
     }
 
+    startPullFromHost(force);
+}
+
+void
+ClipboardSync::startPullFromHost(bool force)
+{
     SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Requesting the host clipboard");
 
-    m_PullInFlight = true;
+    m_RequestInFlight = true;
     m_ActivePullForce = force;
 
     QMetaObject::invokeMethod(m_Worker, "pullFromHost", Qt::QueuedConnection,
                               Q_ARG(ClipboardHostInfo, currentHostInfo()));
+}
+
+void
+ClipboardSync::dispatchPendingRequest()
+{
+    if (m_RequestInFlight || m_PendingRequest == PendingRequest::None) {
+        return;
+    }
+
+    PendingRequest nextRequest = m_PendingRequest;
+    bool force = m_PendingForce;
+    m_PendingRequest = PendingRequest::None;
+    m_PendingForce = false;
+
+    if (nextRequest == PendingRequest::Push && canPushToHost()) {
+        startPushToHost(force);
+    }
+    else if (nextRequest == PendingRequest::Pull && canPullFromHost()) {
+        startPullFromHost(force);
+    }
 }
 
 void
@@ -271,18 +329,20 @@ ClipboardSync::applyHostClipboard(const QString &text)
         return;
     }
 
-    if (!forced && text == m_LastSyncedText) {
+    QString normalizedText = normalizeLineEndings(text);
+
+    if (!forced && normalizedText == m_LastSyncedText) {
         return;
     }
 
     if (SDL_HasClipboardText()) {
         char *current = SDL_GetClipboardText();
         if (current != nullptr) {
-            QString currentText = QString::fromUtf8(current);
+            QString currentText = normalizeLineEndings(QString::fromUtf8(current));
             SDL_free(current);
 
-            if (currentText == text) {
-                m_LastSyncedText = text;
+            if (currentText == normalizedText) {
+                m_LastSyncedText = normalizedText;
                 return;
             }
         }
@@ -290,40 +350,41 @@ ClipboardSync::applyHostClipboard(const QString &text)
 
     SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
                 "Applying the host clipboard to the local clipboard (%d characters)",
-                static_cast<int>(text.length()));
+                static_cast<int>(normalizedText.length()));
 
     // Record before SDL_SetClipboardText so any synchronous SDL_CLIPBOARDUPDATE
     // does not bounce the host's own text back to it.
     QString previousSyncedText = m_LastSyncedText;
-    m_LastSyncedText = text;
+    m_LastSyncedText = normalizedText;
 
-    if (SDL_SetClipboardText(text.toUtf8().constData()) != 0) {
+    if (SDL_SetClipboardText(normalizedText.toUtf8().constData()) != 0) {
         m_LastSyncedText = previousSyncedText;
         SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Failed to set the local clipboard");
         return;
     }
 
-    emit hostClipboardApplied(text);
+    emit hostClipboardApplied(normalizedText);
 }
 
 void
 ClipboardSync::handlePushSucceeded(const QString &text)
 {
-    m_PushInFlight = false;
-    m_LastSyncedText = text;
+    m_RequestInFlight = false;
+    m_LastSyncedText = normalizeLineEndings(text);
 
-    if (m_PushPending) {
-        bool pendingForce = m_PendingPushForce;
-        m_PushPending = false;
-        m_PendingPushForce = false;
-        pushToHost(pendingForce);
-    }
+    dispatchPendingRequest();
 }
 
 void
 ClipboardSync::handlePushFailed()
 {
-    m_PushInFlight = false;
-    m_PushPending = false;
-    m_PendingPushForce = false;
+    m_RequestInFlight = false;
+
+    if (m_PendingRequest == PendingRequest::Push && !m_PendingForce) {
+        m_PendingRequest = PendingRequest::None;
+        m_PendingForce = false;
+    }
+    else {
+        dispatchPendingRequest();
+    }
 }

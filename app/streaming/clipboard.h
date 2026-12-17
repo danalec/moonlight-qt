@@ -148,6 +148,36 @@ signals:
     void hostClipboardApplied(const QString &text);
 
 private:
+    enum class PendingRequest {
+        None,
+        Push,
+        Pull,
+    };
+
+    /**
+     * @brief Begin sending the local clipboard contents to the host.
+     *
+     * @param force Send even if the local text matches the last synced text.
+     */
+    void startPushToHost(bool force);
+
+    /**
+     * @brief Begin fetching the host clipboard contents.
+     *
+     * @param force Apply the host text even if it matches the last synced text.
+     */
+    void startPullFromHost(bool force);
+
+    /**
+     * @brief Start the queued follow-up clipboard request, if any.
+     */
+    void dispatchPendingRequest();
+
+    /**
+     * @brief Normalize line endings so CRLF/LF differences do not cause echo loops.
+     */
+    static QString normalizeLineEndings(QString text);
+
     /**
      * @brief Apply the host clipboard contents to the local clipboard.
      *
@@ -197,9 +227,8 @@ private:
     QQueue<ClipboardResult> m_PendingResults;
     bool m_Stopped;
     QString m_LastSyncedText;
-    bool m_PushInFlight;
-    bool m_PushPending;
-    bool m_PendingPushForce;
-    bool m_PullInFlight;
+    bool m_RequestInFlight;
+    PendingRequest m_PendingRequest;
+    bool m_PendingForce;
     bool m_ActivePullForce;
 };
